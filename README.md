@@ -114,7 +114,11 @@ lean-py sync --package src/myapp
 lean-py: src/myapp/m.py:6: error: (lean block m, Lean 4:28) Tactic `rfl` failed: ...
 ```
 
-Add `.lean-python/` to `.gitignore` and commit `<package>/_lean/`.
+Add `.lean-python/` to `.gitignore` and commit `<package>/_lean/`. A failed import, Lean build, or
+generation does not replace the existing generated files. In CI, use
+`lean-py sync --package src/myapp --check` to rebuild and compare the generated files without
+replacing them. The command reports missing, changed, or obsolete generated files and exits with 254
+if they are out of date.
 
 At run time `lean(...)` compares a hash of the block (its source, imports, uses, the Lean structures
 of its models and the generator version) with `blocks.json`. If the block changed since the last
@@ -250,8 +254,8 @@ theorem clamp.proof.refines : clamp.obligation.refines := by
 ```
 proved     calc.calc:clamp refines
 proved     calc.calc:clamp in_range
-sorry      calc.calc:sum_to refines
-missing    calc.calc:sum_abs nonneg
+missing    calc.calc:sum_to refines
+missing    calc.calc:sum_to returns_nat
 ```
 
 Under `simp`, a `for` loop over a list becomes `List.foldl` (`forIn_pure_yield_eq_foldl`), so you
@@ -306,7 +310,7 @@ feature at a time, from functions on `Nat` (01) to types shared between blocks w
 The Python package installs `lean-py`:
 
 ```
-lean-py sync --package <dir> [--lean-python <path>]
+lean-py sync --package <dir> [--lean-python <path>] [--check]
 lean-py check --package <dir> [--lean-python <path>] [--require proved]
 lean-py status --package <dir>
 ```

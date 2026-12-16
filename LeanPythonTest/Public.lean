@@ -4,6 +4,13 @@ namespace LeanPythonTest.Public
 
 def double (n : Nat) : Nat := n + n
 
+def reserved («class» class_ : Nat) : Nat := «class» * 100 + class_
+
+def shadowing (_m _D0 a __a2 l_LeanPythonTest_Public_shadowing __lean_globals : Nat) : Nat :=
+  _m + _D0 * 10 + a * 100 + __a2 * 1000 + l_LeanPythonTest_Public_shadowing * 10000 + __lean_globals * 100000
+
+def escaped : String := "quote: \" backslash: \\ newline: \n tab: \t λ"
+
 def isEven : Nat → Bool
   | 0 => true
   | n + 1 => !isEven n

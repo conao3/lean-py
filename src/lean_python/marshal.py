@@ -163,7 +163,10 @@ class _Float(Desc):
     def to_lean(self, v):
         if isinstance(v, bool) or not isinstance(v, (int, float)):
             _fail("expected a float", v)
-        return float(v)
+        try:
+            return float(v)
+        except OverflowError:
+            _fail("integer is too large to convert to a Lean float", v)
 
     def to_py(self, x):
         return x

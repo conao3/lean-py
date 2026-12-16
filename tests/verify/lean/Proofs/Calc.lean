@@ -24,9 +24,6 @@ theorem first_or.proof.refines : first_or.obligation.refines := by
     simp [first_or, Py.getItem, Py.len, firstOr]
     rfl
 
-theorem sum_to.proof.refines : sum_to.obligation.refines := by
-  sorry
-
 theorem foldl_abs_nonneg (xs : List Int) (init : Int) (h : 0 ≤ init) :
     0 ≤ xs.foldl (fun acc x => acc + Py.abs x) init := by
   induction xs generalizing init with

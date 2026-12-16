@@ -1,6 +1,6 @@
 """``lean-py``: the command line of the Python package.
 
-usage: lean-py sync --package <dir> [--lean-python <path>]
+usage: lean-py sync --package <dir> [--lean-python <path>] [--check]
 """
 
 import argparse
@@ -17,6 +17,7 @@ commands:
 lean-py sync
   --package <dir>        The Python package (the directory with __init__.py) (required)
   --lean-python <path>   The Lean CLI (default: $LEAN_PYTHON_CLI, then `lean-python` on PATH)
+  --check                Check that the generated files are current without replacing them
 
 lean-py check
   --package <dir>, --lean-python <path>   as for sync
@@ -42,6 +43,8 @@ def main(argv=None):
     p.add_argument("--package", required=True)
     p.add_argument("--lean-python")
     p.add_argument("--require", choices=["proved"])
+    if command == "sync":
+        p.add_argument("--check", action="store_true")
     try:
         args = p.parse_args(argv[1:])
     except (argparse.ArgumentError, SystemExit) as e:
@@ -52,7 +55,7 @@ def main(argv=None):
     cli = args.lean_python or os.environ.get("LEAN_PYTHON_CLI")
     try:
         if command == "sync":
-            sync.sync_package(args.package, cli=cli)
+            sync.sync_package(args.package, cli=cli, check=args.check)
             return 0
         if command == "check":
             lock, _ = check.check_package(args.package, cli=cli)
@@ -62,6 +65,9 @@ def main(argv=None):
     except sync.SyncError as e:
         print(f"lean-py: {e}", file=sys.stderr)
         return e.code
+    except OSError as e:
+        print(f"lean-py: {e}", file=sys.stderr)
+        return 255
     for q, label, st in rows:
         print(f"{st:<10} {q} {label}")
     if args.require == "proved" and any(st != "proved" for _, _, st in rows):

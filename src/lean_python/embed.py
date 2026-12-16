@@ -14,7 +14,7 @@ import sys
 import typing
 from dataclasses import dataclass, field
 
-GENERATOR_VERSION = "2"
+GENERATOR_VERSION = "3"
 
 
 class LeanBlockStale(RuntimeError):

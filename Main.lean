@@ -6,7 +6,7 @@ def version : String := "0.2.1"
 
 /-- Version of the generated code. Raise it when the emitted code changes; `lean-python sync`
     checks it and puts it into its cache keys. -/
-def generatorVersion : String := "2"
+def generatorVersion : String := "3"
 
 def usage : String := "usage: lean-python [--version] [--generator-version] <command> <subcommand> [parameters]
 

@@ -1,5 +1,6 @@
 {
-  "pricing.api:geometry": "b1620d27424fe183110fba3b8adac50f89c25188d5e532b04c62fd5a35b258da",
-  "pricing.api:pricing": "becca34e8ee66da9adecfdbd661cdb1c6e796bfd393024aa5c20722f9e8e0886",
-  "pricing.api:report": "0445e4a35d258105ec57ec38b86a465253832ecb4f88600651e6263cdae73874"
+  "pricing.api:geometry": "7cc6da73f7d18daa430d8fdee5eea7aca0920f40aa24cc834a908c936fc48397",
+  "pricing.api:pricing": "9818e576152416f2bda3775d894e4d06210c08432d7194699120c72fb92ba999",
+  "pricing.api:report": "666687bc39781060748dc91fc00c274d59c21eb12a697ced8d90c3c265a3b268",
+  "pricing.orders:orders": "64bbc761f074659723e8fc45479dfb148b15eb764094023e372045e2378a2225"
 }

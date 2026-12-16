@@ -58,10 +58,12 @@
             settings.formatter.ruff-check.excludes = [
               "test-out/*"
               "samples/**/_lean/*"
+              "tests/embed/**/_lean/*"
             ];
             settings.formatter.ruff-format.excludes = [
               "test-out/*"
               "samples/**/_lean/*"
+              "tests/embed/**/_lean/*"
             ];
           };
 

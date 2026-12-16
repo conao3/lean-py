@@ -40,9 +40,22 @@ def DescTable.get (t : DescTable) (code : String) : String × DescTable :=
 
 def pyList (xs : Array String) : String := "[" ++ ", ".intercalate (xs.toList.map quoteString) ++ "]"
 
+/-- Use an unoccupied Python local without renaming public keyword arguments. -/
+def freshLocal (used : Array String) (base : String) : String := Id.run do
+  let mut name := base
+  while used.contains name do
+    name := name ++ "_"
+  return name
+
 def emitPublicFn (decls : Std.HashMap Name IR.Decl) (f : PublicFn) (tbl : DescTable) :
     Except String (String × DescTable) := do
   let some d := decls[f.target]? | throw s!"function was not collected: {f.target}"
+  let params := f.sig.params.filterMap fun
+    | .value nm _ => some nm
+    | _ => none
+  let captured := freshLocal params "__lean_globals"
+  let globalRef := fun name => if params.contains name then s!"{captured}[{quoteString name}]" else name
+  let mut captures := false
   let mut tbl := tbl
   let mut sigParams := #[]
   let mut stmts := #[]
@@ -55,18 +68,27 @@ def emitPublicFn (decls : Std.HashMap Name IR.Decl) (f : PublicFn) (tbl : DescTa
       let (dn, t) := tbl.get desc.pyDesc
       tbl := t
       sigParams := sigParams.push s!"{nm}: {quoteString desc.pyType}"
-      stmts := stmts.push s!"    __a{i} = _m.to_lean({dn}, {nm}, {quoteString nm})"
-      args := args.push s!"__a{i}"
+      let v := freshLocal params s!"__a{i}"
+      captures := captures || params.contains dn
+      stmts := stmts.push s!"    {v} = {globalRef "_m"}.to_lean({globalRef dn}, {nm}, {quoteString nm})"
+      args := args.push v
   let irArgs := (d.params.zip args).filter (fun (p, _) => !p.ty.isVoid) |>.map (·.2)
-  let call := if isConst d then s!"{fnName f.target}()" else s!"{fnName f.target}({joinArgs irArgs})"
+  let target := fnName f.target
+  let call := if isConst d then s!"{globalRef target}()" else s!"{globalRef target}({joinArgs irArgs})"
   let (rn, t) := tbl.get f.sig.result.pyDesc
   tbl := t
-  let ret := if f.sig.est then s!"_m.io_result({call}, {rn}, {fnName ``IO.Error.toString})"
-    else s!"_m.to_py({rn}, {call})"
+  let errorToString := fnName ``IO.Error.toString
+  let ret := if f.sig.est then s!"{globalRef "_m"}.io_result({call}, {globalRef rn}, {globalRef errorToString})"
+    else s!"{globalRef "_m"}.to_py({globalRef rn}, {call})"
+  captures := captures || #["_m", target, rn].any params.contains || (f.sig.est && params.contains errorToString)
   let pyName := "_pub_" ++ "_".intercalate f.path.toList
   let doc := quoteString s!"Lean `{f.lean}`."
   let src := s!"def {pyName}({joinArgs sigParams}) -> {quoteString f.sig.result.pyType}:\n    {doc}\n" ++
     String.join (stmts.toList.map (· ++ "\n")) ++ s!"    return {ret}\n\n\n"
+  let src := if captures then
+    let nested := String.join ((src.splitOn "\n").filter (!·.isEmpty) |>.map fun line => s!"    {line}\n")
+    s!"def {pyName}({captured}):\n{nested}    return {pyName}\n\n\n{pyName} = {pyName}(globals())\n"
+    else src
   let attach := s!"_m.attach(globals(), {pyList f.path}, {pyName}, {quoteString (toString f.lean)})\n"
   return (src ++ attach, tbl)
 

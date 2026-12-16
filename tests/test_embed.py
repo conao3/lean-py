@@ -1,7 +1,6 @@
 """`lean(...)` blocks: `lean-py sync`, the generated modules, user models, `uses`, and FastAPI."""
 
 import os
-import pathlib
 import shutil
 import subprocess
 import sys
@@ -124,9 +123,6 @@ def test_auto_sync(project, tmp_path):
     assert out.strip().endswith("[0, 2] w=2")
 
 
-del pathlib
-
-
 def test_enums_literals_and_unions(project):
     out = check(
         project,
@@ -145,3 +141,84 @@ print(type(c).__name__, c.status is Status.closed, c.kind == "retail", c.pet, c.
         "closed wholesale 0 items, dog pochi",
         'Order True True None {"status":"done","kind":"retail","items":[{"sku":"a","qty":1,"unitPrice":1}],"pet":null}',
     ]
+
+
+def generated_files(path):
+    return {p.name: (p.read_bytes(), p.stat().st_mtime_ns) for p in path.iterdir() if p.is_file()}
+
+
+def test_sync_check(project, tmp_path):
+    shutil.copytree(project / "pricing", tmp_path / "pricing")
+    (tmp_path / "pyproject.toml").write_text('[project]\nname = "pricing"\nversion = "0"\n')
+    generated = tmp_path / "pricing/_lean"
+    cli = [sys.executable, "-m", "lean_python.cli", "sync", "--package", "pricing", "--check"]
+    before = generated_files(generated)
+    r = run(cli, tmp_path)
+    assert r.returncode == 0, r.stderr
+    assert "up to date" in r.stderr
+    assert generated_files(generated) == before
+
+    (generated / "blocks.json").unlink()
+    geometry = generated / "pricing__api__geometry.py"
+    geometry.write_bytes(geometry.read_bytes() + b"# modified\n")
+    (generated / "obsolete.py").write_bytes(b"")
+    stale = generated_files(generated)
+    r = run(cli, tmp_path)
+    assert r.returncode == 254, r.stderr
+    for message in ("missing blocks.json", "changed pricing__api__geometry.py", "unexpected obsolete.py"):
+        assert message in r.stderr
+    assert generated_files(generated) == stale
+
+
+def test_failed_import_preserves_outputs(project, tmp_path):
+    shutil.copytree(project / "pricing", tmp_path / "pricing")
+    (tmp_path / "pricing/broken.py").write_text("raise RuntimeError('import did not finish')\n")
+    generated = tmp_path / "pricing/_lean"
+    before = generated_files(generated)
+    r = run([sys.executable, "-m", "lean_python.cli", "sync", "--package", "pricing"], tmp_path)
+    assert r.returncode == 254, r.stderr
+    assert "pricing.broken: RuntimeError: import did not finish" in r.stderr
+    assert generated_files(generated) == before
+
+
+def test_failed_generation_preserves_outputs(tmp_path):
+    pkg = tmp_path / "demo"
+    pkg.mkdir()
+    (pkg / "__init__.py").write_text(
+        'from lean_python import lean\nm = lean("m", """\n'
+        '@[extern "lean_test_unimplemented"] opaque unknown (n : Nat) : Nat\n'
+        'def callUnknown (n : Nat) : Nat := unknown n\n""")\n'
+    )
+    generated = pkg / "_lean"
+    generated.mkdir()
+    (generated / "blocks.json").write_text('{"previous":"generation"}\n')
+    before = generated_files(generated)
+    r = run([sys.executable, "-m", "lean_python.cli", "sync", "--package", "demo"], tmp_path)
+    assert r.returncode == 254, r.stderr
+    assert "externs not in the runtime: lean_test_unimplemented" in r.stderr
+    assert generated_files(generated) == before
+    assert not list(pkg.glob(".lean-py-*"))
+
+
+def test_sync_rejects_colliding_module_names(tmp_path):
+    pkg = tmp_path / "demo"
+    pkg.mkdir()
+    (pkg / "__init__.py").write_text('from lean_python import lean\nlean("helper__main", "")\n')
+    (pkg / "helper.py").write_text('from lean_python import lean\nlean("main", "")\n')
+    r = run([sys.executable, "-m", "lean_python.cli", "sync", "--package", "demo"], tmp_path)
+    assert r.returncode == 252, r.stderr
+    assert "'demo:helper__main' and 'demo.helper:main' generate the same module" in r.stderr
+    assert not (pkg / "_lean").exists()
+
+
+def test_sync_invalid_package_and_generator(tmp_path):
+    cmd = [sys.executable, "-m", "lean_python.cli", "sync", "--package", "demo"]
+    r = run(cmd, tmp_path)
+    assert r.returncode == 252, r.stderr
+    assert "missing __init__.py" in r.stderr
+    (tmp_path / "demo").mkdir()
+    (tmp_path / "demo/__init__.py").write_text("")
+    r = run([*cmd, "--lean-python", str(tmp_path / "nonexistent-compiler")], tmp_path)
+    assert r.returncode == 255, r.stderr
+    assert "could not run" in r.stderr
+    assert "Traceback" not in r.stderr

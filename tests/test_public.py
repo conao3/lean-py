@@ -21,6 +21,12 @@ def test_scalars(pub):
     assert pub.big() == 2**100
 
 
+def test_python_keywords_and_wrapper_names(pub):
+    assert pub.reserved(class_=1, class__1=2) == 102
+    assert pub.shadowing(_m=1, _D0=2, a=3, __a2=4, l_LeanPythonTest_Public_shadowing=5, __lean_globals=6) == 654321
+    assert pub.escaped() == 'quote: " backslash: \\ newline: \n tab: \t λ'
+
+
 def test_containers(pub):
     assert pub.sumList([1, 2, 3]) == 6
     assert pub.squares([-2, 3]) == [4, 9]
@@ -142,6 +148,9 @@ def test_io(pub):
 
 def test_floats(pub):
     assert math.isinf(pub.halve(math.inf))
+    with pytest.raises(ValidationError, match="too large") as exc:
+        pub.halve(10**400)
+    assert exc.value.errors()[0]["loc"] == ("x",)
 
 
 def test_io_files(pub, tmp_path):

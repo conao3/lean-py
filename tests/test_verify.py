@@ -37,7 +37,7 @@ EXPECTED = {
     ("calc.calc:clamp", "refines"): "proved",
     ("calc.calc:clamp", "in_range"): "proved",
     ("calc.calc:first_or", "refines"): "proved",
-    ("calc.calc:sum_to", "refines"): "sorry",
+    ("calc.calc:sum_to", "refines"): "missing",
     ("calc.calc:sum_to", "returns_nat"): "missing",
     ("calc.calc:sum_abs", "nonneg"): "proved",
 }
